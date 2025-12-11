@@ -18,13 +18,31 @@ async function login(req, res) {
 
   try {
     const result = await loginUser(email, password);
-    // Format response to match API contract
-    return res.status(200).json({
+    
+    // Ensure token exists
+    if (!result.token) {
+      console.error("No token generated for user:", email);
+      return sendErrorResponse(res, 500, "Failed to generate authentication token.", "TOKEN_GENERATION_FAILED");
+    }
+    
+    // Format response to match API contract exactly
+    const response = {
       token: result.token,
-      user: result.user,
+      user: {
+        id: result.user.id,
+        email: result.user.email,
+        role: result.user.role,
+        users_source_id: result.user.users_source_id || null,
+      },
       meta: { timestamp: new Date().toISOString() },
-    });
+    };
+    
+    // Log for debugging (remove sensitive data)
+    console.log("Login successful - User:", result.user.email, "Role:", result.user.role);
+    
+    return res.status(200).json(response);
   } catch (err) {
+    console.error("Login error:", err.message || err);
     const status = err.code === "INVALID_CREDENTIALS" ? 401 : 500;
     return sendErrorResponse(res, status, err.message || "An error occurred.", err.code || "INTERNAL_SERVER_ERROR");
   }

@@ -54,7 +54,7 @@ async function loginUser(email, password) {
       id: user.id,
       email: user.email,
       role: user.role,
-      users_source_id: user.user_source_id, // Return as users_source_id to match API contract
+      users_source_id: user.user_source_id || null, // Return as users_source_id to match API contract
     },
   };
 }
