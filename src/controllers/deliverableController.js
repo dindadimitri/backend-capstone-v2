@@ -22,7 +22,7 @@ async function submitDeliverable(req, res) {
       file_path,
       description,
     });
-    return sendResponse(res, 201, "Deliverable submitted successfully.", deliverable);
+    return sendResponse(res, 201, "Dokumen berhasil dikumpulkan.", deliverable);
   } catch (err) {
     const status = err.code === "NO_GROUP" ? 400 : 500;
     return sendErrorResponse(res, status, err.message || "Failed to submit deliverable.", err.code || "INTERNAL_SERVER_ERROR");

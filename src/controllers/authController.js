@@ -18,7 +18,12 @@ async function login(req, res) {
 
   try {
     const result = await loginUser(email, password);
-    return sendResponse(res, 200, "Login successful.", result);
+    // Format response to match API contract
+    return res.status(200).json({
+      token: result.token,
+      user: result.user,
+      meta: { timestamp: new Date().toISOString() },
+    });
   } catch (err) {
     const status = err.code === "INVALID_CREDENTIALS" ? 401 : 500;
     return sendErrorResponse(res, status, err.message || "An error occurred.", err.code || "INTERNAL_SERVER_ERROR");
@@ -43,7 +48,12 @@ async function register(req, res) {
 
   try {
     const result = await registerUser({ email, password, name, batch_id, role: "student" });
-    return sendResponse(res, 201, "Registration successful. Please login.", result);
+    // Format response to match API contract
+    return res.status(201).json({
+      message: "Registrasi berhasil.",
+      user: result.user,
+      meta: { timestamp: new Date().toISOString() },
+    });
   } catch (err) {
     const status = err.code === "EMAIL_ALREADY_EXISTS" ? 409 : 500;
     return sendErrorResponse(res, status, err.message || "An error occurred.", err.code || "INTERNAL_SERVER_ERROR");

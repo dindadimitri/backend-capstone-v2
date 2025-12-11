@@ -3,10 +3,10 @@ const { supabase } = require("../config/supabaseClient");
 /**
  * Submit 360 feedback
  * @param {string} reviewerId
- * @param {object} data { reviewee_user_ref, group_ref, batch_id, is_member_active, contribution_level, reason }
+ * @param {object} data { reviewee_source_id, group_ref, batch_id, is_member_active, contribution_level, reason }
  * @returns {Promise<object>} feedback
  */
-async function submitFeedbackService(reviewerId, { reviewee_user_ref, group_ref, batch_id, is_member_active, contribution_level, reason }) {
+async function submitFeedbackService(reviewerId, { reviewee_source_id, group_ref, batch_id, is_member_active, contribution_level, reason }) {
   // 1. Verify reviewer is member of the group
   const { data: reviewerMembership, error: reviewerErr } = await supabase
     .from("capstone_group_member")
@@ -20,7 +20,20 @@ async function submitFeedbackService(reviewerId, { reviewee_user_ref, group_ref,
     throw { code: "NOT_MEMBER", message: "You are not a member of this group." };
   }
 
-  // 2. Verify reviewee is member of the group
+  // 2. Get reviewee user ID from source_id
+  const { data: revieweeUser, error: revieweeUserErr } = await supabase
+    .from("users")
+    .select("id")
+    .eq("user_source_id", reviewee_source_id)
+    .maybeSingle();
+
+  if (revieweeUserErr || !revieweeUser) {
+    throw { code: "INVALID_REVIEWEE", message: "Reviewee not found." };
+  }
+
+  const reviewee_user_ref = revieweeUser.id;
+
+  // 3. Verify reviewee is member of the group
   const { data: revieweeMembership, error: revieweeErr } = await supabase
     .from("capstone_group_member")
     .select("id")
@@ -32,7 +45,7 @@ async function submitFeedbackService(reviewerId, { reviewee_user_ref, group_ref,
     throw { code: "INVALID_REVIEWEE", message: "Reviewee is not a member of this group." };
   }
 
-  // 3. Insert Feedback
+  // 4. Insert Feedback
   const payload = {
     reviewer_user_ref: reviewerId,
     reviewee_user_ref,
@@ -62,13 +75,13 @@ async function submitFeedbackService(reviewerId, { reviewee_user_ref, group_ref,
  * Get feedback status for a user
  * @param {string} userId
  * @param {string} groupId
- * @returns {Promise<object>} feedback status
+ * @returns {Promise<array>} feedback status list
  */
 async function getFeedbackStatus(userId, groupId) {
   // 1. Get all group members
   const { data: members, error: membersErr } = await supabase
     .from("capstone_group_member")
-    .select("user_ref")
+    .select("user_ref, users(name, user_source_id)")
     .eq("group_ref", groupId)
     .eq("state", "JOINED");
 
@@ -76,26 +89,26 @@ async function getFeedbackStatus(userId, groupId) {
     throw { code: "DB_ERROR", message: "Failed to fetch group members." };
   }
 
-  const totalMembers = members.length;
-
-  // 2. Get feedback received by user
-  const { data: feedbackReceived, error: feedbackErr } = await supabase
+  // 2. Get feedback given by reviewer (userId) for each member
+  const { data: feedbackGiven, error: feedbackErr } = await supabase
     .from("capstone_360_feedback")
-    .select("id")
-    .eq("reviewee_user_ref", userId)
+    .select("reviewee_user_ref")
+    .eq("reviewer_user_ref", userId)
     .eq("group_ref", groupId);
 
   if (feedbackErr) {
     throw { code: "DB_ERROR", message: "Failed to fetch feedback." };
   }
 
-  const feedbackCount = feedbackReceived?.length || 0;
+  const reviewedUserIds = new Set((feedbackGiven || []).map(f => f.reviewee_user_ref));
 
-  return {
-    total_members: totalMembers,
-    feedback_received: feedbackCount,
-    pending: totalMembers - 1 - feedbackCount, // -1 for self
-  };
+  // 3. Format response
+  return members
+    .filter(m => m.user_ref !== userId) // Exclude self
+    .map(m => ({
+      name: `${m.users.name} (${m.users.user_source_id})`,
+      status: reviewedUserIds.has(m.user_ref) ? "completed" : "pending",
+    }));
 }
 
 module.exports = {

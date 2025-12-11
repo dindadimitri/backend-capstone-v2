@@ -1,14 +1,14 @@
 const { supabase } = require("../config/supabaseClient");
 
 /**
- * Get user profile
+ * Get user profile (internal - returns full user data)
  * @param {string} userId
- * @returns {Promise<object>} user profile
+ * @returns {Promise<object>} user profile with all fields
  */
-async function getUserProfile(userId) {
+async function getUserProfileInternal(userId) {
   const { data: user, error } = await supabase
     .from("users")
-    .select("id, email, name, role, batch_id, university, learning_group, learning_path_id")
+    .select("id, email, name, role, batch_id, university, learning_group, learning_path, learning_path_id, user_source_id")
     .eq("id", userId)
     .single();
 
@@ -20,13 +20,63 @@ async function getUserProfile(userId) {
 }
 
 /**
+ * Get user profile (formatted for API)
+ * @param {string} userId
+ * @returns {Promise<object>} user profile formatted for API response
+ */
+async function getUserProfile(userId) {
+  const user = await getUserProfileInternal(userId);
+
+  // Get learning path name if learning_path_id exists
+  let learningPathName = user.learning_path;
+  if (user.learning_path_id && !user.learning_path) {
+    const { data: learningPath } = await supabase
+      .from("learning_paths")
+      .select("name")
+      .eq("id", user.learning_path_id)
+      .single();
+    
+    if (learningPath) {
+      learningPathName = learningPath.name;
+    }
+  }
+
+  // Format response to match API contract
+  return {
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    university: user.university,
+    learning_group: user.learning_group,
+    learning_path: learningPathName,
+    users_source_id: user.user_source_id,
+  };
+}
+
+/**
  * Update user profile
  * @param {string} userId
  * @param {object} updates
  * @returns {Promise<object>} updated user
  */
 async function updateUserProfile(userId, updates) {
-  const allowedFields = ["name", "university", "learning_group", "learning_path_id"];
+  // First, get current user to check if learning_path is already set
+  const { data: currentUser } = await supabase
+    .from("users")
+    .select("learning_path, learning_path_id")
+    .eq("id", userId)
+    .single();
+
+  if (!currentUser) {
+    throw { code: "NOT_FOUND", message: "User not found." };
+  }
+
+  // If learning_path is provided and user already has one, prevent update
+  if (updates.learning_path && currentUser.learning_path) {
+    throw { code: "LEARNING_PATH_LOCKED", message: "Learning path can only be set once." };
+  }
+
+  const allowedFields = ["name", "university", "learning_group", "learning_path"];
   const filteredUpdates = {};
 
   allowedFields.forEach((field) => {
@@ -41,7 +91,7 @@ async function updateUserProfile(userId, updates) {
     .from("users")
     .update(filteredUpdates)
     .eq("id", userId)
-    .select()
+    .select("id, email, name, role, batch_id, university, learning_group, learning_path, learning_path_id, user_source_id")
     .single();
 
   if (error) {
@@ -49,7 +99,29 @@ async function updateUserProfile(userId, updates) {
     throw { code: "DB_ERROR", message: "Failed to update profile." };
   }
 
-  return user;
+  // Get learning path name if learning_path_id exists
+  let learningPathName = user.learning_path;
+  if (user.learning_path_id && !user.learning_path) {
+    const { data: learningPath } = await supabase
+      .from("learning_paths")
+      .select("name")
+      .eq("id", user.learning_path_id)
+      .single();
+    
+    if (learningPath) {
+      learningPathName = learningPath.name;
+    }
+  }
+
+  // Format response to match API contract
+  return {
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    university: user.university,
+    learning_group: user.learning_group,
+    learning_path: learningPathName,
+  };
 }
 
 /**
@@ -112,6 +184,7 @@ async function getUseCases() {
 
 module.exports = {
   getUserProfile,
+  getUserProfileInternal,
   updateUserProfile,
   getAvailableDocs,
   getProjectTimeline,

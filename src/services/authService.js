@@ -12,7 +12,7 @@ async function loginUser(email, password) {
   // 1. Fetch User
   const { data: user, error } = await supabase
     .from("users")
-    .select("id, email, password, name, role, batch_id")
+    .select("id, email, password, name, role, batch_id, user_source_id")
     .eq("email", email)
     .limit(1)
     .single();
@@ -53,9 +53,8 @@ async function loginUser(email, password) {
     user: {
       id: user.id,
       email: user.email,
-      name: user.name,
       role: user.role,
-      batch_id: user.batch_id,
+      users_source_id: user.user_source_id, // Return as users_source_id to match API contract
     },
   };
 }

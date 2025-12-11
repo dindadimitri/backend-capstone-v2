@@ -4,6 +4,29 @@ const { authenticateCustomJWT, authorizeRoles } = require("../middleware/auth");
 const { submitWorksheet, getMyWorksheets } = require("../controllers/worksheetController");
 const { submitFeedback, getFeedbackStatusController } = require("../controllers/feedbackController");
 const { submitDeliverable } = require("../controllers/deliverableController");
+const { registerTeamController, getMyTeamController, getGroupRulesController } = require("../controllers/groupController");
+
+// Group registration and team endpoints
+router.post(
+  "/register",
+  authenticateCustomJWT,
+  authorizeRoles(["student"]),
+  registerTeamController
+);
+
+router.get(
+  "/my-team",
+  authenticateCustomJWT,
+  authorizeRoles(["student"]),
+  getMyTeamController
+);
+
+router.get(
+  "/rules",
+  authenticateCustomJWT,
+  authorizeRoles(["student"]),
+  getGroupRulesController
+);
 
 // Worksheets endpoints
 router.post(

@@ -7,7 +7,6 @@ const {
   listAvailableDocs,
   listProjectTimeline,
   listUseCases,
-  getGroupRulesController,
 } = require("../controllers/userController");
 
 // All endpoints protected by authenticateCustomJWT
@@ -16,6 +15,5 @@ router.put("/profile", authenticateCustomJWT, updateProfile);
 router.get("/docs", authenticateCustomJWT, listAvailableDocs);
 router.get("/timeline", authenticateCustomJWT, listProjectTimeline);
 router.get("/use-cases", authenticateCustomJWT, listUseCases);
-router.get("/rules", authenticateCustomJWT, getGroupRulesController);
 
 module.exports = router;
